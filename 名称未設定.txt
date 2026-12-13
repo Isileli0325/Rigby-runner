@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rugby Try Challenge</title>
+<style>
+body {
+  margin: 0;
+  background: #173b20;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { margin: 12px; }
+#info {
+  display: flex;
+  justify-content: space-around;
+  font-size: 20px;
+  padding: 10px;
+}
+canvas {
+  background: #398b40;
+  width: 95%;
+  max-width: 600px;
+  border: 4px solid white;
+  border-radius: 8px;
+  touch-action: none;
+}
+button {
+  font-size: 20px;
+  padding: 13px 25px;
+  margin: 8px;
+  border: 0;
+  border-radius: 10px;
+}
+.controls {
+  display: flex;
+  justify-content: center;
+}
+</style>
+</head>
+<body>
+<h1>🏉 RUGBY TRY CHALLENGE</h1>
+<div id="info">
+  <span>スコア: <b id="score">0</b></span>
+  <span>時間: <b id="time">60</b></span>
+</div>
+<canvas id="game" width="600" height="420"></canvas>
+<div class="controls">
+  <button id="left">⬅️</button>
+  <button id="right">➡️</button>
+  <button id="up">⬆️</button>
+  <button id="down">⬇️</button>
+</div>
+<button onclick="restart()">スタート / リスタート</button>
+<p id="message">スタートを押してトライを目指そう！</p>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let player = {x:300,y:340,r:13};
+let defenders = [];
+let score = 0;
+let time = 60;
+let playing = false;
+let keys = {};
+let timer;
+
+function makeDefenders() {
+  defenders = [];
+  for(let i=0;i<5;i++) {
+    defenders.push({
+      x:80+i*110,
+      y:80+Math.random()*140,
+      r:15,
+      speed:1.2+Math.random()*0.8
+    });
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,600,420);
+
+  ctx.strokeStyle="white";
+  ctx.lineWidth=3;
+  for(let y=50;y<420;y+=60) {
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(600,y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle="#f5dc65";
+  ctx.fillRect(0,0,600,35);
+  ctx.fillStyle="white";
+  ctx.font="bold 18px Arial";
+  ctx.fillText("TRY LINE",250,24);
+
+  defenders.forEach(d=>{
+    ctx.fillStyle="#d83232";
+    ctx.beginPath();
+    ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle="#2474ed";
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.r,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="white";
+  ctx.font="14px Arial";
+  ctx.fillText("YOU",player.x-15,player.y+30);
+}
+
+function update() {
+  if(!playing) return;
+
+  if(keys.left) player.x-=4;
+  if(keys.right) player.x+=4;
+  if(keys.up) player.y-=4;
+  if(keys.down) player.y+=4;
+
+  player.x=Math.max(15,Math.min(585,player.x));
+  player.y=Math.max(15,Math.min(405,player.y));
+
+  defenders.forEach(d=>{
+    d.y+=Math.sin(Date.now()/300+d.x)*d.speed;
+    d.x+=Math.sin(Date.now()/500+d.y)*0.8;
+
+    let dx=player.x-d.x;
+    let dy=player.y-d.y;
+    if(Math.sqrt(dx*dx+dy*dy)<28) {
+      playing=false;
+      document.getElementById("message").textContent="タックルされた！リスタートしよう！";
+    }
+  });
+
+  if(player.y<40) {
+    score++;
+    document.getElementById("score").textContent=score;
+    document.getElementById("message").textContent="トライ！！🏉";
+    player.y=370;
+    player.x=300;
+    makeDefenders();
+  }
+  draw();
+  requestAnimationFrame(update);
+}
+
+function restart() {
+  clearInterval(timer);
+  score=0;
+  time=60;
+  player={x:300,y:370,r:13};
+  makeDefenders();
+  playing=true;
+  document.getElementById("score").textContent=score;
+  document.getElementById("time").textContent=time;
+  document.getElementById("message").textContent="相手をかわしてトライ！";
+  draw();
+  requestAnimationFrame(update);
+
+  timer=setInterval(()=>{
+    if(!playing) {
+      clearInterval(timer);
+      return;
+    }
+    time--;
+    document.getElementById("time").textContent=time;
+    if(time<=0) {
+      playing=false;
+      clearInterval(timer);
+      document.getElementById("message").textContent="試合終了！スコア: "+score;
+    }
+  },1000);
+}
+
+function setKey(k,v) { keys[k]=v; }
+
+["left","right","up","down"].forEach(k=>{
+  const b=document.getElementById(k);
+  b.addEventListener("pointerdown",e=>{e.preventDefault();setKey(k,true);});
+  b.addEventListener("pointerup",()=>setKey(k,false));
+  b.addEventListener("pointerleave",()=>setKey(k,false));
+  b.addEventListener("pointercancel",()=>setKey(k,false));
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft") keys.left=true;
+  if(e.key==="ArrowRight") keys.right=true;
+  if(e.key==="ArrowUp") keys.up=true;
+  if(e.key==="ArrowDown") keys.down=true;
+});
+document.addEventListener("keyup",e=>{
+  if(e.key==="ArrowLeft") keys.left=false;
+  if(e.key==="ArrowRight") keys.right=false;
+  if(e.key==="ArrowUp") keys.up=false;
+  if(e.key==="ArrowDown") keys.down=false;
+});
+
+makeDefenders();
+draw();
+</script>
+</body>
+</html>
